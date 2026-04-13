@@ -20,7 +20,7 @@ router = APIRouter()
 
 @router.post("", response_model=ExtractResponse)
 async def extract(
-    files: list[UploadFile] = File(...),
+    files: Annotated[list[UploadFile], File(...)],
     options: Annotated[str, Form()] = "{}",
     settings: Annotated[Settings, Depends(get_settings)] = None,  # type: ignore[assignment]
     client: Annotated[genai.Client, Depends(get_gemini_client)] = None,  # type: ignore[assignment]

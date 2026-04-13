@@ -15,12 +15,31 @@ SUPPORTED_EXTENSIONS: set[str] = {
     # Native PDF
     ".pdf",
     # Native text
-    ".txt", ".md", ".csv", ".tsv", ".json", ".xml", ".html",
+    ".txt",
+    ".md",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".xml",
+    ".html",
     # Native image
-    ".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".tiff",
+    ".bmp",
+    ".webp",
     # Office / OpenDocument / RTF
-    ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt",
-    ".odt", ".ods", ".odp", ".rtf",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xls",
+    ".pptx",
+    ".ppt",
+    ".odt",
+    ".ods",
+    ".odp",
+    ".rtf",
 }
 
 _ENCRYPTED_OLE_MARKER = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -55,8 +74,16 @@ def _check_encrypted(file_info: FileInfo) -> None:
     if file_info.extension == ".pdf":
         _check_pdf_encrypted(file_info)
     elif file_info.extension in {
-        ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt",
-        ".odt", ".ods", ".odp", ".rtf",
+        ".docx",
+        ".doc",
+        ".xlsx",
+        ".xls",
+        ".pptx",
+        ".ppt",
+        ".odt",
+        ".ods",
+        ".odp",
+        ".rtf",
     }:
         _check_office_encrypted(file_info)
 

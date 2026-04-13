@@ -26,9 +26,7 @@ def validate_mode_applicability(
     Raises ModeNotApplicableError when the mode is invalid for the input type.
     """
     if mode == ExtractMode.STRUCTURED and options.schema_ is None:
-        raise ModeNotApplicableError(
-            "Structured mode requires a 'schema' parameter."
-        )
+        raise ModeNotApplicableError("Structured mode requires a 'schema' parameter.")
 
     if mode == ExtractMode.TABLE and source_kind == SourceKind.TEXT:
         raise ModeNotApplicableError(
@@ -156,9 +154,7 @@ def _process_metadata_output(raw: str) -> dict[str, Any]:
         ) from exc
 
     if not isinstance(parsed, dict):
-        raise MetadataValidationError(
-            "Metadata output must be a JSON object."
-        )
+        raise MetadataValidationError("Metadata output must be a JSON object.")
 
     return parsed
 
@@ -167,9 +163,7 @@ def _process_table_output(raw: str) -> list[Any]:
     try:
         parsed = _extract_json(raw)
     except (json.JSONDecodeError, ValueError) as exc:
-        raise TableValidationError(
-            f"Table output is not valid JSON: {exc}"
-        ) from exc
+        raise TableValidationError(f"Table output is not valid JSON: {exc}") from exc
 
     if not isinstance(parsed, list):
         raise TableValidationError(
@@ -178,9 +172,7 @@ def _process_table_output(raw: str) -> list[Any]:
 
     for i, table in enumerate(parsed):
         if not isinstance(table, dict):
-            raise TableValidationError(
-                f"Table at index {i} must be a JSON object."
-            )
+            raise TableValidationError(f"Table at index {i} must be a JSON object.")
         if "headers" not in table or "rows" not in table:
             raise TableValidationError(
                 f"Table at index {i} must have 'headers' and 'rows' keys."

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Awaitable, Callable, TypeVar
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
 
 from google import genai
 
@@ -86,9 +87,7 @@ async def extract_document(
 
         if len(chunk_outputs) > 1:
             merged = merge_chunks(chunk_outputs, options.chunking)
-            raw_output = (
-                merged if isinstance(merged, str) else json.dumps(merged)
-            )
+            raw_output = merged if isinstance(merged, str) else json.dumps(merged)
         else:
             raw_output = chunk_outputs[0]
 
@@ -133,6 +132,7 @@ async def extract_batch(
 
     Returns (success_count, error_count, results).
     """
+
     async def _extract_for_file(file_info: FileInfo) -> DocumentResult:
         return await extract_document(file_info, options, settings, client)
 

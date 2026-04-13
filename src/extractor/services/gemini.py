@@ -90,9 +90,7 @@ def _build_prompt(
 
     if mode == ExtractMode.STRUCTURED and options.schema_:
         schema_str = json.dumps(options.schema_, indent=2)
-        parts.append(
-            f"\nRequired JSON schema:\n```json\n{schema_str}\n```"
-        )
+        parts.append(f"\nRequired JSON schema:\n```json\n{schema_str}\n```")
 
     if validation_error:
         parts.append(
@@ -167,9 +165,7 @@ async def call_gemini(
                 continue
 
             if not _is_retryable_exception(exc) or is_final_attempt:
-                raise GeminiResponseError(
-                    f"Gemini API call failed: {exc}"
-                ) from exc
+                raise GeminiResponseError(f"Gemini API call failed: {exc}") from exc
             await _backoff(attempt)
             continue
 

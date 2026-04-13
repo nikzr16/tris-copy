@@ -153,7 +153,7 @@ def test_merge_json_object() -> None:
 
 def test_merge_json_array() -> None:
     policy = ChunkingPolicy(merge_strategy=ChunkMergeStrategy.JSON_ARRAY)
-    result = merge_chunks(['[1, 2]', '[3, 4]'], policy)
+    result = merge_chunks(["[1, 2]", "[3, 4]"], policy)
     assert result == [1, 2, 3, 4]
 
 

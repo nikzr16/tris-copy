@@ -1,13 +1,13 @@
 """FastAPI application factory."""
 
-from typing import Any
-
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
+from src.analyzer.router import router as analyzer_router
 from src.common.error_handlers import register_error_handlers
 from src.config import get_settings
 from src.extractor.router import router as extractor_router
@@ -42,6 +42,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
     register_error_handlers(app)
     app.include_router(extractor_router, prefix="/extract", tags=["extractor"])
+    app.include_router(analyzer_router, prefix="/analyze", tags=["analyzer"])
 
     @app.get("/health")
     async def health_check() -> dict[str, str]:

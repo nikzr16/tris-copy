@@ -118,9 +118,7 @@ async def test_text_file_produces_success(settings: Settings) -> None:
     assert result.source_kind == "text"
 
 
-async def test_batch_mixed_results(
-    valid_pdf_bytes: bytes, settings: Settings
-) -> None:
+async def test_batch_mixed_results(valid_pdf_bytes: bytes, settings: Settings) -> None:
     valid = _file_info(valid_pdf_bytes, "good.pdf")
     valid.document_id = "doc-good"
     invalid = _file_info(b"", "empty.pdf")

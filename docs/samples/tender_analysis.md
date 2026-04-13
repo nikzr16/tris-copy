@@ -149,6 +149,8 @@
 
 ### SECTION 4 — EXCLUSIONS & PROTECTIVE CLAUSES
 
+*It's the tender's weapons inventory against us. Before we rate risks (Section 5), we first need to lay out every mechanism the client has written in that lets them shift cost, walk away, penalise, or control us. MB Management can see at a glance how one-sided the tender architecture is. Without it, the Risk Register (Section 5) would feel like opinions. With it, every RED/AMBER rating traces back to a specific clause with a page reference. It turns "we think this is risky" into "here's the exact sentence that makes it risky." It's the evidence base. Section 4 shows the landmines, Section 5 tells you how big the explosion is.*
+
 | Clause / Protection for BNM | Citation | Why It Matters |
 |:---|:---|:---|
 | **"Guilty until proven innocent" support model.** BNM requires each supplier to assume the problem originates within their area until conclusive evidence proves otherwise. Supplier assumes full ownership of all reported problems. | `[RFP, cl.6.5.3 & 6.5.5, p.16-17]` | This is a licence for BNM to use our engineers as free L1/L2 triage for their entire data centre stack. There is no demarcation boundary in the RFP. |

@@ -51,15 +51,24 @@ def test_settings_defaults_apply(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("EXTRACT_CHUNK_CONCURRENCY", raising=False)
     monkeypatch.delenv("MAX_UPLOAD_SIZE_MB", raising=False)
     monkeypatch.delenv("LIBREOFFICE_PATH", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "tris"
     assert settings.debug is False
-    assert settings.gemini_model == "gemini-3.1-flash-lite-preview"
+    assert settings.gemini_model == "gemini-3.1-pro-preview"  # updated model
     assert settings.gemini_temperature == 0.0
     assert settings.gemini_request_timeout_seconds == 30.0
     assert settings.extract_batch_concurrency == 3
     assert settings.extract_chunk_concurrency == 2
     assert settings.max_upload_size_mb == 50
     assert settings.libreoffice_path == "libreoffice"
+    # Analyzer defaults
+    assert settings.claude_model == "claude-sonnet-4-6-20260217"
+    assert settings.claude_max_tokens == 16384
+    assert settings.gpt_model == "gpt-5.4"
+    assert settings.gpt_max_tokens == 128000
+    assert settings.analyze_max_review_iterations == 3
+    assert settings.analyze_parse_model == "gemini"

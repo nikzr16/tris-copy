@@ -72,8 +72,7 @@ def test_supported_office_extension_passes() -> None:
         b"PK\x03\x04" + b"\x00" * 100,
         "doc.docx",
         ".docx",
-        "application/vnd.openxmlformats-officedocument"
-        ".wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
     validate_file(info)
 

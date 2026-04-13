@@ -26,9 +26,7 @@ class TestModeApplicability:
             )
 
     def test_table_allows_pdf(self) -> None:
-        validate_mode_applicability(
-            ExtractMode.TABLE, SourceKind.PDF, ExtractOptions()
-        )
+        validate_mode_applicability(ExtractMode.TABLE, SourceKind.PDF, ExtractOptions())
 
     def test_table_allows_image(self) -> None:
         validate_mode_applicability(
@@ -51,27 +49,19 @@ class TestModeApplicability:
             mode=ExtractMode.STRUCTURED,
             schema={"type": "object", "properties": {}},
         )
-        validate_mode_applicability(
-            ExtractMode.STRUCTURED, SourceKind.PDF, options
-        )
+        validate_mode_applicability(ExtractMode.STRUCTURED, SourceKind.PDF, options)
 
     def test_fulltext_valid_for_all(self) -> None:
         for sk in SourceKind:
-            validate_mode_applicability(
-                ExtractMode.FULL_TEXT, sk, ExtractOptions()
-            )
+            validate_mode_applicability(ExtractMode.FULL_TEXT, sk, ExtractOptions())
 
     def test_summary_valid_for_all(self) -> None:
         for sk in SourceKind:
-            validate_mode_applicability(
-                ExtractMode.SUMMARY, sk, ExtractOptions()
-            )
+            validate_mode_applicability(ExtractMode.SUMMARY, sk, ExtractOptions())
 
     def test_metadata_valid_for_all(self) -> None:
         for sk in SourceKind:
-            validate_mode_applicability(
-                ExtractMode.METADATA, sk, ExtractOptions()
-            )
+            validate_mode_applicability(ExtractMode.METADATA, sk, ExtractOptions())
 
 
 class TestFullTextOutput:
@@ -184,14 +174,16 @@ class TestMetadataOutput:
     def test_valid_metadata(self) -> None:
         _, json_out = process_output(
             '{"title": "Report", "author": "Jane"}',
-            ExtractMode.METADATA, OutputFormat.JSON, ExtractOptions(),
+            ExtractMode.METADATA,
+            OutputFormat.JSON,
+            ExtractOptions(),
         )
         assert json_out == {"title": "Report", "author": "Jane"}
 
     def test_non_object_raises(self) -> None:
         with pytest.raises(MetadataValidationError, match="must be a JSON object"):
             process_output(
-                '[1, 2]', ExtractMode.METADATA, OutputFormat.JSON, ExtractOptions()
+                "[1, 2]", ExtractMode.METADATA, OutputFormat.JSON, ExtractOptions()
             )
 
     def test_invalid_json_raises(self) -> None:
@@ -203,9 +195,9 @@ class TestMetadataOutput:
 
 class TestTableOutput:
     def test_valid_table(self) -> None:
-        table_json = json.dumps([
-            {"headers": ["Name", "Age"], "rows": [["Alice", "30"], ["Bob", "25"]]}
-        ])
+        table_json = json.dumps(
+            [{"headers": ["Name", "Age"], "rows": [["Alice", "30"], ["Bob", "25"]]}]
+        )
         _, json_out = process_output(
             table_json, ExtractMode.TABLE, OutputFormat.JSON, ExtractOptions()
         )

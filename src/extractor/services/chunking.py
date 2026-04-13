@@ -189,9 +189,7 @@ def _chunk_by_section(
                 )
             )
             overlap_sections = (
-                current_sections[-policy.overlap:]
-                if policy.overlap
-                else []
+                current_sections[-policy.overlap :] if policy.overlap else []
             )
             current_sections = list(overlap_sections)
             current_size = sum(len(s) for s in current_sections)

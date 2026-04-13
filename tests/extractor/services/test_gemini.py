@@ -101,9 +101,7 @@ def test_prompt_includes_validation_error_on_final_retry() -> None:
     assert "Missing 'title' field" in prompt
 
 
-async def test_successful_call(
-    text_input: NormalizedInput, settings: Settings
-) -> None:
+async def test_successful_call(text_input: NormalizedInput, settings: Settings) -> None:
     client = _mock_client("Extracted text content")
     result = await call_gemini(text_input, ExtractOptions(), settings, client)
     assert result == "Extracted text content"
