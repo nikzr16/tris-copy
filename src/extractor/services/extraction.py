@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
-from collections.abc import Awaitable, Callable
-from typing import TypeVar
 
 from google import genai
 
+from src.common.concurrency import run_with_concurrency
 from src.config import Settings
 from src.extractor.exceptions import ExtractorError
 from src.extractor.models.enums import FileCategory
@@ -23,29 +21,6 @@ from src.extractor.services.output import process_output, validate_mode_applicab
 from src.extractor.services.preparation import prepare_native
 from src.extractor.services.routing import route_file
 from src.extractor.services.validation import validate_file
-
-T = TypeVar("T")
-R = TypeVar("R")
-
-
-async def _run_with_concurrency(
-    items: list[T],
-    limit: int,
-    worker: Callable[[T], Awaitable[R]],
-) -> list[R]:
-    """Run async worker over items while preserving input order."""
-    concurrency_limit = max(limit, 1)
-    if len(items) <= 1 or concurrency_limit == 1:
-        return [await worker(item) for item in items]
-
-    semaphore = asyncio.Semaphore(concurrency_limit)
-
-    async def _bounded(item: T) -> R:
-        async with semaphore:
-            return await worker(item)
-
-    tasks = [asyncio.create_task(_bounded(item)) for item in items]
-    return list(await asyncio.gather(*tasks))
 
 
 async def extract_document(
@@ -79,7 +54,7 @@ async def extract_document(
                 is_converted_office=is_converted_office,
             )
 
-        chunk_outputs = await _run_with_concurrency(
+        chunk_outputs = await run_with_concurrency(
             chunks,
             settings.extract_chunk_concurrency,
             _extract_chunk,
@@ -136,7 +111,7 @@ async def extract_batch(
     async def _extract_for_file(file_info: FileInfo) -> DocumentResult:
         return await extract_document(file_info, options, settings, client)
 
-    results = await _run_with_concurrency(
+    results = await run_with_concurrency(
         file_infos,
         settings.extract_batch_concurrency,
         _extract_for_file,

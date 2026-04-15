@@ -50,6 +50,7 @@ def _mock_settings(max_iter: int = 3) -> MagicMock:
     s.claude_model = "claude-test"
     s.claude_max_tokens = 1024
     s.analyze_max_review_iterations = max_iter
+    s.analyze_agent_concurrency = 4
     return s
 
 

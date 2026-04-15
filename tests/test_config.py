@@ -66,8 +66,8 @@ def test_settings_defaults_apply(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.max_upload_size_mb == 50
     assert settings.libreoffice_path == "libreoffice"
     # Analyzer defaults
-    assert settings.claude_model == "claude-sonnet-4-6-20260217"
-    assert settings.claude_max_tokens == 16384
+    assert settings.claude_model == "claude-opus-4-6-20260217"
+    assert settings.claude_max_tokens == 32768
     assert settings.gpt_model == "gpt-5.4"
     assert settings.gpt_max_tokens == 128000
     assert settings.analyze_max_review_iterations == 3

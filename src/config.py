@@ -19,11 +19,11 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 50
     libreoffice_path: str = "libreoffice"
 
-    # Main agent (Claude Sonnet 4.6)
+    # Main agent (Claude Opus 4.6)
     anthropic_api_key: str = ""
-    claude_model: str = "claude-sonnet-4-6-20260217"
+    claude_model: str = "claude-opus-4-6-20260217"
     claude_temperature: float = 0.0
-    claude_max_tokens: int = 16384
+    claude_max_tokens: int = 32768
 
     # Sub-agent: GPT 5.4
     openai_api_key: str = ""
@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Orchestration
     analyze_max_review_iterations: int = 3
     analyze_parse_model: str = "gemini"
+    analyze_agent_concurrency: int = 4
+    analyze_gemini_timeout_seconds: float = 600.0
+    analyze_output_dir: str = "output"
 
     model_config = SettingsConfigDict(
         env_file=".env",

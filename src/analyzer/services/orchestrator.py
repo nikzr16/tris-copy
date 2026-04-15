@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 
 import anthropic
 import openai
@@ -22,6 +23,17 @@ from src.extractor.models.file_info import FileInfo
 
 logger = logging.getLogger("tris.analyzer")
 
+_REPORT_FILENAME = "tender-analysis.md"
+
+
+def _save_report(report_markdown: str, output_dir: str) -> Path:
+    """Write the markdown report to the output directory and return the path."""
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    report_path = out / _REPORT_FILENAME
+    report_path.write_text(report_markdown, encoding="utf-8")
+    return report_path
+
 
 async def analyze_documents(
     request_id: str,
@@ -33,7 +45,7 @@ async def analyze_documents(
 ) -> AnalyzeResponse:
     """Full multi-agent analysis pipeline.
 
-    Stages: parse → assess → review loop → documentize → respond.
+    Stages: parse → assess → review loop → documentize → save → respond.
     """
     start_time = time.perf_counter()
     logger.info(f"Starting TRIS analysis pipeline for request {request_id}...")
@@ -46,6 +58,7 @@ async def analyze_documents(
     results = []
     iterations = 0
     report = None
+    report_path: str | None = None
     status = "error"
 
     try:
@@ -73,7 +86,12 @@ async def analyze_documents(
             assessments, results, context, settings, claude_client
         )
 
-        # 5. Determine completion status
+        # 5. Save markdown report to disk
+        saved = _save_report(report.summary, settings.analyze_output_dir)
+        report_path = str(saved.resolve())
+        logger.info(f"Markdown report saved to {report_path}")
+
+        # 6. Determine completion status
         unsatisfied = [r for r in results if r.status != "satisfied"]
         status = "max_iterations_reached" if unsatisfied else "completed"
 
@@ -94,6 +112,7 @@ async def analyze_documents(
         review_iterations=iterations,
         status=status,
         report=report,
+        report_path=report_path,
         assessment_results=results,
         errors=errors,
     )

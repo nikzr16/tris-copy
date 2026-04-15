@@ -64,7 +64,7 @@ def fulfill_assessment(
                     temperature=settings.gemini_temperature,
                 ),
             ),
-            timeout=settings.gemini_request_timeout_seconds,
+            timeout=settings.analyze_gemini_timeout_seconds,
         )
     )
     return response.text or ""

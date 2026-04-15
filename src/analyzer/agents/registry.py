@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 
 import google.genai.types as genai_types
 import openai
@@ -12,6 +14,8 @@ from src.analyzer.models.enums import AgentRole
 from src.analyzer.schemas.assessment import Assessment, AssessmentResult, Feedback
 from src.config import Settings
 from src.extractor.dependencies import get_gemini_client
+
+logger = logging.getLogger("tris.analyzer.agents")
 
 
 def _build_agent_prompt(
@@ -43,32 +47,111 @@ def _build_agent_prompt(
     )
 
 
+_GEMINI_RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+_GEMINI_MAX_RETRIES = 3
+_GEMINI_RETRY_DELAYS = [20, 40, 60]  # seconds between attempts
+
+
+def _is_retryable_gemini_error(exc: Exception) -> bool:
+    """Return True if the exception is a transient Gemini server error worth retrying."""
+    exc_str = str(exc)
+    # Match HTTP status codes in the error message
+    for code in _GEMINI_RETRYABLE_STATUS_CODES:
+        if str(code) in exc_str:
+            return True
+    # Match known error class names / keywords
+    retryable_keywords = [
+        "ServerError", "ServiceUnavailable", "UNAVAILABLE",
+        "high demand", "rate limit", "quota", "retry",
+        "ResourceExhausted", "DeadlineExceeded",
+    ]
+    return any(kw.lower() in exc_str.lower() for kw in retryable_keywords)
+
+
 async def _call_gemini(
     assessment: Assessment,
     document_context: str,
     feedback: Feedback | None,
     settings: Settings,
 ) -> str:
-    """Call Gemini directly to fulfill an assessment."""
+    """Call Gemini directly to fulfill an assessment.
+
+    Retries up to _GEMINI_MAX_RETRIES times on transient server errors (e.g. 503)
+    with a sleep delay between attempts. Timeout errors and permanent failures
+    are not retried.
+    """
     client = get_gemini_client()
     prompt = _build_agent_prompt(assessment, document_context, feedback)
-    try:
-        response = await asyncio.wait_for(
-            asyncio.to_thread(
-                client.models.generate_content,
-                model=settings.gemini_model,
-                contents=[prompt],
-                config=genai_types.GenerateContentConfig(
-                    temperature=settings.gemini_temperature,
-                ),
-            ),
-            timeout=settings.gemini_request_timeout_seconds,
+    timeout = settings.analyze_gemini_timeout_seconds
+
+    last_exc: Exception | None = None
+
+    for attempt in range(1, _GEMINI_MAX_RETRIES + 1):
+        logger.info(
+            f"[Gemini] Assessment '{assessment.id}' — attempt {attempt}/{_GEMINI_MAX_RETRIES} "
+            f"(prompt: {len(prompt):,} chars, timeout: {timeout}s)"
         )
-        return response.text or ""
-    except Exception as exc:
-        raise AgentCallError(
-            f"Gemini failed for assessment '{assessment.id}': {exc!r}"
-        ) from exc
+        start = time.perf_counter()
+
+        try:
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    client.models.generate_content,
+                    model=settings.gemini_model,
+                    contents=[prompt],
+                    config=genai_types.GenerateContentConfig(
+                        temperature=settings.gemini_temperature,
+                    ),
+                ),
+                timeout=timeout,
+            )
+            elapsed = time.perf_counter() - start
+            text = response.text or ""
+            logger.info(
+                f"[Gemini] Assessment '{assessment.id}' — completed in {elapsed:.1f}s "
+                f"(response: {len(text):,} chars)"
+            )
+            return text
+
+        except asyncio.TimeoutError:
+            elapsed = time.perf_counter() - start
+            logger.error(
+                f"[Gemini] Assessment '{assessment.id}' — TIMED OUT after {elapsed:.1f}s "
+                f"(limit was {timeout}s) — not retrying"
+            )
+            raise AgentCallError(
+                f"Gemini failed for assessment '{assessment.id}': "
+                f"TimeoutError after {elapsed:.1f}s (limit: {timeout}s)"
+            )
+
+        except Exception as exc:
+            elapsed = time.perf_counter() - start
+            last_exc = exc
+
+            if _is_retryable_gemini_error(exc) and attempt < _GEMINI_MAX_RETRIES:
+                sleep_secs = _GEMINI_RETRY_DELAYS[attempt - 1]
+                logger.warning(
+                    f"[Gemini] Assessment '{assessment.id}' — transient error on attempt "
+                    f"{attempt}/{_GEMINI_MAX_RETRIES} after {elapsed:.1f}s: {exc!r}. "
+                    f"Sleeping {sleep_secs}s before retry..."
+                )
+                await asyncio.sleep(sleep_secs)
+                continue
+
+            # Non-retryable or final attempt
+            logger.error(
+                f"[Gemini] Assessment '{assessment.id}' — FAILED on attempt "
+                f"{attempt}/{_GEMINI_MAX_RETRIES} after {elapsed:.1f}s: {exc!r}"
+            )
+            raise AgentCallError(
+                f"Gemini failed for assessment '{assessment.id}': {exc!r}"
+            ) from exc
+
+    # All retries exhausted
+    raise AgentCallError(
+        f"Gemini failed for assessment '{assessment.id}' after {_GEMINI_MAX_RETRIES} attempts: {last_exc!r}"
+    )
+
 
 
 async def _call_gpt(
@@ -80,6 +163,13 @@ async def _call_gpt(
 ) -> str:
     """Call GPT directly to fulfill an assessment."""
     prompt = _build_agent_prompt(assessment, document_context, feedback)
+
+    logger.info(
+        f"[GPT] Assessment '{assessment.id}' — sending request "
+        f"(prompt: {len(prompt):,} chars)"
+    )
+    start = time.perf_counter()
+
     try:
         response = await asyncio.to_thread(
             openai_client.chat.completions.create,
@@ -88,8 +178,18 @@ async def _call_gpt(
             temperature=settings.gpt_temperature,
             messages=[{"role": "user", "content": prompt}],
         )
-        return response.choices[0].message.content or ""
+        elapsed = time.perf_counter() - start
+        text = response.choices[0].message.content or ""
+        logger.info(
+            f"[GPT] Assessment '{assessment.id}' — completed in {elapsed:.1f}s "
+            f"(response: {len(text):,} chars)"
+        )
+        return text
     except Exception as exc:
+        elapsed = time.perf_counter() - start
+        logger.error(
+            f"[GPT] Assessment '{assessment.id}' — FAILED after {elapsed:.1f}s: {exc!r}"
+        )
         raise AgentCallError(
             f"GPT failed for assessment '{assessment.id}': {exc!r}"
         ) from exc

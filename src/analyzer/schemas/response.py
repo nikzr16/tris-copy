@@ -36,5 +36,6 @@ class AnalyzeResponse(BaseModel):
     review_iterations: int
     status: Literal["completed", "max_iterations_reached", "error"]
     report: AnalysisReport | None = None
+    report_path: str | None = None
     assessment_results: list[AssessmentResult]
     errors: list[str] = Field(default_factory=list)
