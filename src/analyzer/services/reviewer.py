@@ -173,7 +173,7 @@ async def _review_results(
     try:
         response = claude_client.messages.create(
             model=settings.claude_model,
-            max_tokens=4096,
+            max_tokens=settings.claude_max_tokens,
             system=_REVIEW_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": user_message}],
             timeout=None,
