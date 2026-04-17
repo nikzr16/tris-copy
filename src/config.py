@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     gemini_api_key: str
     gemini_model: str = "gemini-3.1-pro-preview"
     gemini_temperature: float = 0.0
-    gemini_request_timeout_seconds: float = 30.0
+    gemini_request_timeout_seconds: float = 600.0
     extract_batch_concurrency: int = 3
     extract_chunk_concurrency: int = 2
     max_upload_size_mb: int = 50
@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     # Orchestration
     analyze_max_review_iterations: int = 3
     analyze_parse_model: str = "gemini"
+    analyze_parse_gemini_model: str = "gemini-3.1-flash-lite-preview"
     analyze_agent_concurrency: int = 4
     analyze_gemini_timeout_seconds: float = 600.0
     analyze_output_dir: str = "output"

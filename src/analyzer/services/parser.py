@@ -1,10 +1,14 @@
-"""Document parser — converts validated files to plain text."""
+"""Document parser — delegates to the extractor pipeline for text extraction.
+
+All file validation, routing, Office conversion, chunking, and Gemini calls
+are handled by the shared extractor pipeline.  The analyzer-specific parse
+model (emini-3.1-flash-lite-preview by default) is applied via a settings copy so
+the main Gemini model used by sub-agents is not affected.
+"""
 
 from __future__ import annotations
 
-import asyncio
-
-import pymupdf
+import logging
 
 from src.analyzer.exceptions import DocumentParseError
 from src.analyzer.models.context import DocumentContext, ParsedDocument
@@ -12,96 +16,74 @@ from src.config import Settings
 from src.extractor.dependencies import get_gemini_client
 from src.extractor.models.enums import SourceKind
 from src.extractor.models.file_info import FileInfo
+from src.extractor.schemas.options import ExtractMode, ExtractOptions, OutputFormat
+from src.extractor.services.extraction import extract_document
 
-_OCR_PROMPT = (
-    "Extract all text from this image exactly as it appears. "
-    "Preserve layout, headings, and table structure where possible. "
-    "Return only the extracted text with no commentary."
+logger = logging.getLogger("tris.analyzer.parser")
+
+# Extractor options for the parse stage — full-text, markdown output, no chunking limits
+_PARSE_EXTRACT_OPTIONS = ExtractOptions(
+    mode=ExtractMode.FULL_TEXT,
+    format=OutputFormat.MARKDOWN,
+    max_retries=2,
+    allow_chunking=True,
 )
-
-_SPARSE_TEXT_THRESHOLD = 100
-
-
-def _extract_pdf_text(file_info: FileInfo) -> tuple[str, int]:
-    """Extract plain text from a PDF using pymupdf.
-
-    Returns (text, page_count). Falls back to empty string on unreadable pages.
-    """
-    try:
-        doc = pymupdf.open(stream=file_info.content_bytes, filetype="pdf")
-        pages: list[str] = []
-        for page in doc:
-            text = page.get_text()
-            if isinstance(text, str):
-                pages.append(text)
-        return "\n\n".join(pages), len(pages)
-    except Exception as exc:
-        raise DocumentParseError(
-            f"Failed to extract text from PDF '{file_info.filename}': {exc}"
-        ) from exc
-
-
-def _is_sparse(text: str) -> bool:
-    """Return True if extracted text is too short to be useful (likely scanned)."""
-    return len(text.strip()) < _SPARSE_TEXT_THRESHOLD
-
-
-async def _ocr_with_gemini(file_info: FileInfo, settings: Settings) -> str:
-    """Send an image or scanned PDF to Gemini for OCR text extraction."""
-    client = get_gemini_client()
-    try:
-        import google.genai.types as genai_types
-
-        contents = [
-            genai_types.Part.from_bytes(
-                data=file_info.content_bytes,
-                mime_type=file_info.media_type,
-            ),
-            _OCR_PROMPT,
-        ]
-        response = await asyncio.wait_for(
-            asyncio.to_thread(
-                client.models.generate_content,
-                model=settings.gemini_model,
-                contents=contents,
-            ),
-            timeout=settings.gemini_request_timeout_seconds,
-        )
-        return response.text or ""
-    except Exception as exc:
-        raise DocumentParseError(
-            f"OCR failed for '{file_info.filename}': {exc}"
-        ) from exc
 
 
 async def parse_file(file_info: FileInfo, settings: Settings) -> ParsedDocument:
-    """Convert a single validated FileInfo into a ParsedDocument with plain text."""
-    warnings: list[str] = []
+    """Convert a single FileInfo into a ParsedDocument via the extractor pipeline.
 
-    if file_info.source_kind in (SourceKind.PDF,):
-        text, page_count = _extract_pdf_text(file_info)
-        if _is_sparse(text):
-            warnings.append(
-                f"PDF '{file_info.filename}' appears scanned — falling back to OCR."
-            )
-            text = await _ocr_with_gemini(file_info, settings)
-    elif file_info.source_kind == SourceKind.IMAGE:
-        text = await _ocr_with_gemini(file_info, settings)
-        page_count = 1
-    else:
-        # Native text: .txt, .md, .csv, etc.
-        try:
-            text = file_info.content_bytes.decode("utf-8", errors="replace")
-        except Exception as exc:
-            raise DocumentParseError(
-                f"Failed to decode text file '{file_info.filename}': {exc}"
-            ) from exc
-        page_count = 1
+    Uses the lite Gemini model configured in ``settings.analyze_parse_gemini_model``.
+    Validation, routing, Office-to-PDF conversion, chunking and Gemini calls are
+    all handled internally by :func:`extract_document`.
+    """
+    # Override gemini_model to the fast lite model for this extraction step
+    parse_settings = settings.model_copy(
+        update={
+            "gemini_model": settings.analyze_parse_gemini_model,
+            "gemini_request_timeout_seconds": settings.analyze_gemini_timeout_seconds,
+        }
+    )
+    client = get_gemini_client()
+
+    logger.info(
+        f"[Parser] Extracting '{file_info.filename}' "
+        f"via extractor pipeline (model: {parse_settings.gemini_model})"
+    )
+
+    result = await extract_document(
+        file_info=file_info,
+        options=_PARSE_EXTRACT_OPTIONS,
+        settings=parse_settings,
+        client=client,
+    )
+
+    if result.status == "error":
+        raise DocumentParseError(
+            f"Extractor failed for '{file_info.filename}': "
+            f"[{result.error_code}] {result.error_message}"
+        )
+
+    text = result.output_text or ""
+    page_count = result.chunk_count  # chunk_count ≈ page groups; minimum 1
+
+    logger.info(
+        f"[Parser] '{file_info.filename}' extracted "
+        f"({len(text):,} chars, {page_count} chunk(s))"
+    )
+
+    # source_kind comes back as a string literal from DocumentResult
+    try:
+        source_kind = SourceKind(result.source_kind)
+    except ValueError:
+        source_kind = SourceKind.PDF
+
+    warnings = list(result.warnings)
 
     return ParsedDocument(
         document_id=file_info.document_id,
         filename=file_info.filename,
-        source_kind=file_info.source_kind,
+        source_kind=source_kind,
         text=text,
         page_count=page_count,
         warnings=warnings,
@@ -114,6 +96,8 @@ async def parse_batch(
     settings: Settings,
 ) -> DocumentContext:
     """Parse all files concurrently and merge into a single DocumentContext."""
+    import asyncio
+
     parsed = await asyncio.gather(
         *[parse_file(f, settings) for f in file_infos],
         return_exceptions=True,

@@ -134,7 +134,7 @@ claude_consultant = ConsultantMcp(ConsultantMcpConfig(
 openai_consultant = ConsultantMcp(ConsultantMcpConfig(
     name="openai-reviewer",
     provider="openai",
-    model="gpt-4o",
+    model="gpt-5.4",
     api_key=settings.openai_api_key,
     persona=pessimistic_reviewer_prompt,
     temperature=0.1,
@@ -397,7 +397,7 @@ Main Orchestrator (Claude Opus via Agent SDK)
   ├── claude-reviewer      → ConsultantMcp(provider="claude",  model="claude-sonnet-4-20250514")
   │                           MCP server with own context │ Anthropic API (ANTHROPIC_API_KEY)
   │
-  ├── openai-reviewer      → ConsultantMcp(provider="openai",  model="gpt-4o")
+  ├── openai-reviewer      → ConsultantMcp(provider="openai",  model="gpt-5.4")
   │                           MCP server with own context │ OpenAI API (OPENAI_API_KEY)
   │
   └── gemini-reviewer      → ConsultantMcp(provider="gemini",  model="gemini-2.5-pro")
